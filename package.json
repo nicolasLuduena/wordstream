@@ -1,0 +1,14 @@
+{
+  "name": "wordstream",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One-word-at-a-time (RSVP) speed reader for EPUB books. Installable, offline web app.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "jszip": "^3.10.1"
+  }
+}

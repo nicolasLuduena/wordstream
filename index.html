@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wordstream</title>
+  <meta name="description" content="A one-word-at-a-time (RSVP) speed reader for EPUB books. Works offline and installs like an app.">
+  <meta name="theme-color" content="#14110e">
+  <meta name="color-scheme" content="dark light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Wordstream">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/jszip.min.js" defer></script>
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <!-- ───────────── Library ───────────── -->
+  <section id="library" class="view" aria-label="Library">
+    <header class="lib-header">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="2" rx="1"/><rect x="15" y="7" width="2" height="5" rx="1"/><rect x="3" y="23" width="26" height="2" rx="1"/><rect x="15" y="20" width="2" height="5" rx="1"/><rect class="pivot" x="13" y="14" width="6" height="4" rx="2"/></svg>
+        <h1>Wordstream</h1>
+      </div>
+      <label class="btn primary" for="file-input">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Add EPUB</span>
+      </label>
+      <input id="file-input" type="file" accept=".epub,application/epub+zip" multiple hidden>
+    </header>
+
+    <div id="lib-status" class="lib-status" role="status" aria-live="polite" hidden></div>
+
+    <div id="empty-state" class="empty" hidden>
+      <div class="empty-demo" aria-hidden="true"><span class="l">rea</span><span class="p">d</span><span class="r">ing</span></div>
+      <h2>Read one word at a time.</h2>
+      <p>Add an EPUB book and it opens as a focused word stream. Everything stays on this device, and it works offline.</p>
+      <label class="btn primary big" for="file-input">Choose an EPUB</label>
+      <p class="hint">or drop a file anywhere on this page</p>
+    </div>
+
+    <ul id="book-list" class="book-list"></ul>
+
+    <footer class="lib-footer">
+      <button id="install-btn" class="link-btn" hidden>Install as app</button>
+      <span id="install-hint" class="hint" hidden></span>
+    </footer>
+
+    <div id="drop-overlay" class="drop-overlay" hidden><div>Drop EPUB to add it</div></div>
+  </section>
+
+  <!-- ───────────── Reader ───────────── -->
+  <section id="reader" class="view" aria-label="Reader" hidden>
+    <header class="rd-top">
+      <button class="icon-btn" id="rd-back" aria-label="Back to library">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button class="rd-title" id="rd-toc-btn" aria-label="Chapters">
+        <span id="rd-book-title" class="t1"></span>
+        <span id="rd-chapter-title" class="t2"></span>
+      </button>
+      <button class="icon-btn" id="rd-settings-btn" aria-label="Reader settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </header>
+
+    <div class="stage-wrap">
+    <main id="stage" class="stage" tabindex="0" aria-label="Word display. Tap to play or pause.">
+      <div class="guide top" aria-hidden="true"></div>
+      <div id="word" class="word" aria-live="off">
+        <span class="w-left"></span><span class="w-pivot"></span><span class="w-right"></span>
+      </div>
+      <div class="guide bottom" aria-hidden="true"></div>
+      <div id="stage-hint" class="stage-hint">Tap or press Space to start</div>
+    </main>
+
+    <div id="context" class="context" hidden>
+      <div id="context-text" class="context-text"></div>
+    </div>
+    </div>
+
+    <footer class="rd-bottom">
+      <div class="progress-row">
+        <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Position in book">
+        <div class="progress-meta"><span id="pct">0%</span><span id="time-left"></span></div>
+      </div>
+      <div class="controls">
+        <div class="wpm" role="group" aria-label="Speed">
+          <button class="icon-btn small" id="wpm-down" aria-label="Slower"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+          <button class="wpm-val" id="wpm-val" aria-label="Words per minute"><b id="wpm-num">300</b><small>wpm</small></button>
+          <button class="icon-btn small" id="wpm-up" aria-label="Faster"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+        </div>
+        <div class="transport">
+          <button class="icon-btn" id="prev-sentence" aria-label="Previous sentence"><svg viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+          <button class="play" id="play" aria-label="Play">
+            <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            <svg class="i-pause" viewBox="0 0 24 24"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
+          </button>
+          <button class="icon-btn" id="next-sentence" aria-label="Next sentence"><svg viewBox="0 0 24 24"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="spacer"></div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ───────────── Sheets ───────────── -->
+  <div id="scrim" class="scrim" hidden></div>
+
+  <aside id="toc-sheet" class="sheet" hidden aria-label="Chapters">
+    <div class="sheet-head"><h2>Chapters</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ol id="toc-list" class="toc-list"></ol>
+  </aside>
+
+  <aside id="settings-sheet" class="sheet" hidden aria-label="Reader settings">
+    <div class="sheet-head"><h2>Reader</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="settings">
+      <h3>Pace</h3>
+      <label class="field"><span>Speed <output id="o-wpm"></output></span><input type="range" id="s-wpm" min="100" max="1000" step="10"></label>
+      <label class="field toggle"><span>Adaptive timing<small>Longer words stay on screen a little longer</small></span><input type="checkbox" id="s-adaptive"></label>
+      <label class="field"><span>Sentence pause <output id="o-sentence"></output></span><input type="range" id="s-sentence" min="0" max="3" step="0.1"></label>
+      <label class="field"><span>Paragraph pause <output id="o-para"></output></span><input type="range" id="s-para" min="0" max="4" step="0.1"></label>
+      <label class="field toggle"><span>Ease in after pausing<small>Starts a little slower, then reaches full speed</small></span><input type="checkbox" id="s-ramp"></label>
+
+      <h3>Look</h3>
+      <div class="field"><span>Theme</span>
+        <div class="seg" id="s-theme" role="radiogroup">
+          <button data-v="dark" role="radio">Dark</button><button data-v="black" role="radio">Black</button><button data-v="sepia" role="radio">Sepia</button><button data-v="light" role="radio">Light</button>
+        </div>
+      </div>
+      <div class="field"><span>Font</span>
+        <div class="seg" id="s-font" role="radiogroup">
+          <button data-v="sans" role="radio">Sans</button><button data-v="serif" role="radio">Serif</button><button data-v="mono" role="radio">Mono</button>
+        </div>
+      </div>
+      <label class="field"><span>Text size <output id="o-size"></output></span><input type="range" id="s-size" min="0.6" max="1.6" step="0.05"></label>
+      <label class="field toggle"><span>Highlight focus letter</span><input type="checkbox" id="s-orp"></label>
+      <label class="field toggle"><span>Show paragraph when paused</span><input type="checkbox" id="s-context"></label>
+
+      <p class="kbd-help">Keys: <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> word · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> sentence · <kbd>↑</kbd><kbd>↓</kbd> speed · <kbd>Esc</kbd> library</p>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
