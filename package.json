@@ -2,6 +2,8 @@
   "name": "wordstream",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "repository": "github:nicolasLuduena/wordstream",
   "description": "One-word-at-a-time (RSVP) speed reader for EPUB books. Installable, offline web app.",
   "type": "module",
   "scripts": {

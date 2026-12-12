@@ -47,6 +47,10 @@ with sync_playwright() as p:
         page.click("#demo-speeds button[data-wpm='600']")
         expect = "android" if name == "phone" else "computer"
         cur = page.evaluate("[...document.querySelectorAll('.device.is-current')].map(d => d.dataset.platform)")
+        gh = page.locator(".gh-link")
+        check(gh.is_visible() and gh.get_attribute("href") == "https://github.com/nicolasLuduena/wordstream", f"[{name}] GitHub link in the landing footer")
+        page.locator(".lib-footer").scroll_into_view_if_needed(); page.wait_for_timeout(200)
+        page.screenshot(path=str(shots / f"{name}-footer.png"))
         check(cur == [expect] and page.locator(".device").count() == 3, f"[{name}] install help covers 3 platforms, highlights {expect} ({cur})")
         page.locator("#devices").scroll_into_view_if_needed(); page.wait_for_timeout(300)
         page.screenshot(path=str(shots / f"{name}-devices.png"))
@@ -156,6 +160,7 @@ with sync_playwright() as p:
         page.click("#rd-back")
         page.wait_for_selector("#library:not([hidden])")
         check("%" in page.inner_text(".book-sub"), f"[{name}] library shows progress")
+        check(page.is_visible(".gh-link") and page.is_hidden("#replay-intro"), f"[{name}] library footer has GitHub link, no intro replay")
         hint = page.inner_text("#install-hint")
         check(("⋮" in hint) if name == "phone" else ("address bar" in hint), f"[{name}] library footer hint matches the device: {hint}")
 

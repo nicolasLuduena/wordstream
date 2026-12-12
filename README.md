@@ -1,77 +1,79 @@
 # Wordstream
 
-A speed reader for EPUB books that shows one word at a time (RSVP), with the focus letter of each word held in the same spot so your eyes never have to move.
+A speed reader for EPUB books. It shows one word at a time in a fixed spot, so you read without moving your eyes.
 
-It's a plain static web app with no build step and no server-side code. Books are stored on your device only (IndexedDB), and after the first visit it works fully offline. It installs like an app on iPhone, iPad, Android and desktop.
+Try it at [wordstream.ctrl-intro.click](https://wordstream.ctrl-intro.click).
 
-## Features
+![Wordstream](og.png)
 
-- **EPUB 2 and EPUB 3** import: chapter titles from the book's table of contents, cover images, footnote markers and footnote text skipped so they don't flash mid-sentence
-- **Reader**: focus-letter (ORP) highlight, 100–1000 wpm, adaptive timing for long words and numbers, adjustable sentence and paragraph pauses, ease-in after pausing
-- **When paused**, the surrounding paragraph appears with the current word highlighted; tap any word to jump there
-- Previous / next sentence, chapter list, progress scrubber, time left in chapter and book
-- Remembers your place in every book; reopens on the book you were reading
-- Dark, black (OLED), sepia and light themes; sans, serif or mono; text size
-- Keeps the screen awake while playing, pauses when you switch apps
-- Keyboard: `Space` play/pause · `←` `→` word · `Shift`+`←` `→` sentence · `↑` `↓` speed · `Esc` library
-- Add books by file picker, drag and drop, **"Open with"** on desktop (installed app), or the **Android share sheet**
-- First visit opens with a 240 wpm intro; the landing explains how to install on iPhone/iPad, Android and computers
+## How it reads
 
-## Site address (for search and share previews)
+Each word lines up on its focus letter, the one your eye lands on first, and that letter is red. The focus letter depends on word length, so short words pivot near their start and long words a little further in.
 
-The public URL appears in `index.html` (canonical link, Open Graph and Twitter tags, structured data),
-`robots.txt` and `sitemap.xml`. When the address changes, replace it in those three files.
-The share image is `og.png` (1200×630).
+The speed is set in words per minute, from 100 to 1,000. Not every word gets the same time on screen. Long words and words with digits stay up longer, commas add a short pause, and sentence and paragraph ends add a longer one. The reader also starts each run a little slower and reaches full speed after about five words. When you pause, the paragraph you're in appears below the word, and tapping any word in it jumps there.
 
-## Run it locally
+## What else it does
+
+- Imports EPUB 2 and EPUB 3, takes chapter names from the book's own table of contents, and skips footnote markers.
+- Remembers your place in every book.
+- Has nine themes, including one that follows the device's light or dark setting, plus a choice of sans, serif or mono and a text size.
+- Keeps the screen on while playing and pauses when you switch apps.
+- Supports keyboard control: Space plays and pauses, the arrow keys step by word (with Shift, by sentence), up and down change speed, and Esc goes back to the library.
+- Installs as an app on phones, tablets and computers. Installed on Android, it appears in the share menu for EPUB files. In Chrome or Edge on a computer, it can open `.epub` files directly.
+
+## Privacy
+
+Books never leave your device. The app opens EPUB files in the browser and stores them in IndexedDB. There is no server, no account and no analytics. After the first visit a service worker caches the app, so it works offline.
+
+Books with DRM, such as most Kindle and Apple Books purchases, can't be opened. DRM-free sources like Project Gutenberg and Standard Ebooks work.
+
+## Running it locally
+
+There is no build step. Serve the folder with any static file server:
 
 ```sh
-npm start            # serves on http://localhost:8080 (needs Python 3)
+npm start        # python3 -m http.server 8080
 ```
 
-Any static file server works. Service workers need `https://` or `localhost`.
-
-## Put it on your phone
-
-The app has to be served over HTTPS to install. Since this repo is private, the simplest free options are:
-
-- **Cloudflare Pages**, **Netlify** or **Vercel**: connect the GitHub repo, no build command, output directory `/`.
-- **GitHub Pages** also works but needs a paid GitHub plan for private repos.
-
-Then open the URL on the device:
-
-- **iPhone / iPad (Safari)**: Share → *Add to Home Screen*.
-- **Android (Chrome)**: menu → *Install app* (or the "Install as app" link at the bottom of the library). Once installed, Wordstream shows up when you share an `.epub` file.
-- **Desktop (Chrome / Edge)**: install icon in the address bar. Installed, it can open `.epub` files directly.
-
-After changing any app file, bump `VERSION` in `sw.js` so installed copies pick up the update.
+The service worker only registers on `https://` or `localhost`.
 
 ## Tests
 
 ```sh
-npm test                                   # unit tests (Node 20+)
+npm test         # unit tests for word splitting, timing and focus letters (Node 20+)
+```
 
-# end-to-end in headless Chrome (pip install playwright)
+The end-to-end test drives headless Chrome through the intro, importing books, playback, sheets, themes, offline use and the search metadata. It needs Python with Playwright and a Chrome install.
+
+```sh
 python3 tests/make_sample_epub.py /tmp/fixtures
-npm start &   # or any server on :8080
+npm start &
 python3 tests/e2e.py http://localhost:8080 /tmp/fixtures /tmp/shots
 ```
 
-## Project layout
+## Code layout
 
 ```
-index.html              markup for library, reader and sheets
-styles.css              themes and layout
-src/app.js              UI, playback loop, routing, install/share hooks
-src/epub.js             EPUB → title, author, cover, chapters → paragraphs
-src/stream.js           word stream, timing, focus-letter position (pure, unit-tested)
-src/db.js               IndexedDB storage
-sw.js                   offline cache + Android share target
-vendor/jszip.min.js     unzips EPUBs (JSZip, MIT)
+index.html          markup for the landing page, library, reader and settings
+styles.css          themes, layout and motion
+src/app.js          library, playback loop, sheets, settings, install help
+src/intro.js        the 240 wpm intro on first visit and the landing page demo
+src/epub.js         EPUB parsing: metadata, cover, table of contents, paragraphs
+src/stream.js       word splitting, per-word timing, focus letter (no DOM, unit tested)
+src/db.js           IndexedDB storage
+sw.js               offline cache and the Android share target
+vendor/jszip.min.js unzips EPUB files
 ```
 
-## Roadmap ideas
+## Deploying
 
-- PDF, Markdown, pasted text and web articles
-- Sync position across devices
-- Text-to-speech "spoken mode"
+Any static host works. The live site is on Cloudflare Pages with no build command and `/` as the output directory.
+
+Two things to remember when changing it:
+
+- Bump `VERSION` in `sw.js` whenever app files change, or installed copies keep the old version.
+- The public address appears in `index.html` (canonical link, Open Graph tags, structured data), `robots.txt` and `sitemap.xml`. Change all three if the site moves.
+
+## License
+
+MIT, see [LICENSE](LICENSE). JSZip is included under its own MIT license in `vendor/jszip-LICENSE.md`.

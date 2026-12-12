@@ -158,7 +158,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #library.is-empty { max-width: none; padding-top: 0; }
 #library.is-empty .lib-header { display: none; }
-#library.is-empty .lib-footer { display: none; } /* the landing has its own install section */
+#library.is-empty .footer-install { display: none; } /* the landing has its own install section */
+#library:not(.is-empty) .landing-only { display: none; }
 
 .hero {
   position: relative; min-height: 100svh;
@@ -351,7 +352,17 @@ body.intro .intro-skip { opacity: 1; visibility: visible; transition: opacity 30
 .confirm button { min-height: 44px; border-radius: 10px; font-weight: 600; font-size: 15px; background: var(--surface-2); }
 .confirm .danger { background: var(--accent); color: var(--accent-ink); }
 
-.lib-footer { margin-top: 44px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.lib-footer { margin-top: 44px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.footer-install { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.footer-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 20px; }
+.gh-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 10px;
+  color: var(--muted); font-size: 14px; text-decoration: none;
+  transition: color 160ms ease, transform 160ms var(--ease-out);
+}
+.gh-link:active { transform: scale(0.97); }
+.gh-mark { width: 18px; height: 18px; fill: currentColor; stroke: none; flex: none; }
+@media (hover: hover) and (pointer: fine) { .gh-link:hover { color: var(--text); } }
 
 .drop-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .drop-overlay div { border: 2px dashed var(--accent); border-radius: 20px; padding: 40px 48px; font-size: 20px; font-weight: 600; }
