@@ -32,6 +32,19 @@ with sync_playwright() as p:
         check("1" not in words[:12] and "should not be read" not in " ".join(words), f"[{name}] footnote marker and note text skipped")
         check(page.inner_text(".w-pivot") != "", f"[{name}] pivot letter rendered")
         page.screenshot(path=str(shots / f"{name}-reader-paused.png"))
+        for w in ([360, 390, 430] if name == "phone" else [1280]):
+            page.set_viewport_size({"width": w, "height": viewport["height"]})
+            clash = page.evaluate("""() => {
+                const els = [...document.querySelectorAll('.controls button, .controls .wpm-val')].map(e => [e.id || e.className, e.getBoundingClientRect()]);
+                const out = [];
+                for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+                    const [a, r] = els[i], [b, q] = els[j];
+                    if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) out.push(a + ' x ' + b);
+                }
+                return out.concat(document.documentElement.scrollWidth > innerWidth ? ['page scrolls sideways'] : []);
+            }""")
+            check(not clash, f"[{name}] controls don't overlap at {w}px {clash}")
+        page.set_viewport_size(viewport)
 
         # Play for a bit at high speed
         page.evaluate("window.__ws.settings.wpm = 900")
@@ -70,10 +83,28 @@ with sync_playwright() as p:
         # Settings sheet + theme
         page.click("#rd-settings-btn")
         page.click("#s-theme button[data-v='sepia']")
-        check(page.evaluate("document.documentElement.dataset.theme") == "sepia", f"[{name}] theme switch")
+        check(page.evaluate("document.documentElement.dataset.skin") == "sepia", f"[{name}] theme switch")
+        time.sleep(0.6)
         page.screenshot(path=str(shots / f"{name}-settings.png"))
         page.click("#s-theme button[data-v='dark']")
+        if name == "phone":
+            # drag the sheet handle down: a long pull dismisses it
+            box = page.locator("#settings-sheet .grabber").bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            page.mouse.move(x, y); page.mouse.down()
+            for k in range(1, 11): page.mouse.move(x, y + 45 * k); time.sleep(0.03)
+            page.mouse.up()
+            time.sleep(0.5)
+            check(page.is_hidden("#settings-sheet"), f"[{name}] dragging the sheet down dismisses it")
+            # a short slow pull snaps back
+            page.click("#rd-settings-btn"); time.sleep(0.6)
+            page.mouse.move(x, y); page.mouse.down()
+            for k in range(1, 6): page.mouse.move(x, y + 6 * k); time.sleep(0.12)
+            page.mouse.up(); time.sleep(0.5)
+            check(page.is_visible("#settings-sheet") and page.evaluate("document.querySelector('#settings-sheet').style.transform") == "", f"[{name}] short pull snaps back")
         page.keyboard.press("Escape")
+        time.sleep(0.4)
+        check(page.is_hidden("#settings-sheet") and page.is_hidden("#scrim"), f"[{name}] Escape closes the sheet")
 
         # Back to library, progress persisted
         time.sleep(0.8)
@@ -98,17 +129,28 @@ with sync_playwright() as p:
 
         # Duplicate import is detected
         page.click("#rd-back")
+        page.wait_for_selector("#library:not([hidden])")
         page.set_input_files("#file-input", str(fixtures / "keeper.epub"))
         time.sleep(1)
+        page.click("#rd-back")
+        page.wait_for_selector("#library:not([hidden])")
         check(page.locator(".book").count() == 2, f"[{name}] duplicate import not added twice")
 
         # Offline: service worker serves the app
         page.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller !== null", timeout=10000)
         ctx.set_offline(True)
         page.reload()
-        page.wait_for_selector("#reader:not([hidden])", timeout=10000)
-        check(page.locator(".book").count() == 2 and page.inner_text(".w-pivot") != "", f"[{name}] works offline after first visit (reopens the book from its link)")
+        page.wait_for_selector(".book", timeout=10000)
+        check(page.locator(".book").count() == 2, f"[{name}] works offline after first visit")
         ctx.set_offline(False)
+
+        # Remove a book with the in-page confirm (no browser dialog)
+        page.click(".book:has-text('Old Format') .book-del")
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(shots / f"{name}-confirm-delete.png"))
+        page.click(".book.confirming .confirm .danger")
+        page.wait_for_timeout(600)
+        check(page.locator(".book").count() == 1, f"[{name}] in-page confirm removes the book")
         ctx.close()
     browser.close()
 

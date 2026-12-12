@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Wordstream</title>
+  <meta name="claude:search" content="A speed reader for EPUB books that flashes one word at a time with a highlighted focus letter (RSVP), like Spritz or ReadMaxx. Add a book, tap to play, adjust words per minute, jump between chapters and sentences. Dark, black, sepia and light themes; books stay on the device.">
+  <meta name="claude:viewport-fit-sides" content="cover">
   <meta name="description" content="A one-word-at-a-time (RSVP) speed reader for EPUB books. Works offline and installs like an app.">
   <meta name="theme-color" content="#14110e">
   <meta name="color-scheme" content="dark light">
@@ -78,7 +80,7 @@
       <div id="stage-hint" class="stage-hint">Tap or press Space to start</div>
     </main>
 
-    <div id="context" class="context" hidden>
+    <div id="context" class="context">
       <div id="context-text" class="context-text"></div>
     </div>
     </div>
@@ -86,7 +88,7 @@
     <footer class="rd-bottom">
       <div class="progress-row">
         <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Position in book">
-        <div class="progress-meta"><span id="pct">0%</span><span id="time-left"></span></div>
+        <div class="progress-meta"><span id="pct">0%</span><span id="time-left"><span></span><span class="book-left"></span></span></div>
       </div>
       <div class="controls">
         <div class="wpm" role="group" aria-label="Speed">
@@ -110,12 +112,14 @@
   <!-- ───────────── Sheets ───────────── -->
   <div id="scrim" class="scrim" hidden></div>
 
-  <aside id="toc-sheet" class="sheet" hidden aria-label="Chapters">
+  <aside id="toc-sheet" class="sheet" hidden aria-label="Chapters" role="dialog">
+    <div class="grabber" aria-hidden="true"></div>
     <div class="sheet-head"><h2>Chapters</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <ol id="toc-list" class="toc-list"></ol>
   </aside>
 
-  <aside id="settings-sheet" class="sheet" hidden aria-label="Reader settings">
+  <aside id="settings-sheet" class="sheet" hidden aria-label="Reader settings" role="dialog">
+    <div class="grabber" aria-hidden="true"></div>
     <div class="sheet-head"><h2>Reader</h2><button class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="settings">
       <h3>Pace</h3>
@@ -144,6 +148,6 @@
     </div>
   </aside>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

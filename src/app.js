@@ -5,6 +5,11 @@ import * as db from './db.js';
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
 const isTouch = matchMedia('(hover: none)').matches;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+// Running inside another page (e.g. hosted on claude.ai), which already pads for the notch.
+const embedded = (() => { try { return window.top !== window.self; } catch { return true; } })();
+if (embedded) root.classList.add('embedded');
 
 // ───────────────────────── Settings ─────────────────────────
 
@@ -20,7 +25,7 @@ function saveSettings() {
   try { localStorage.setItem('ws.settings', JSON.stringify(settings)); } catch { /* private mode */ }
 }
 function applyLook() {
-  root.dataset.theme = settings.theme;
+  root.dataset.skin = settings.theme;
   root.dataset.font = settings.font;
   root.dataset.orp = settings.orp ? 'on' : 'off';
   root.style.setProperty('--user-size', settings.size);
@@ -35,22 +40,31 @@ let toastTimer;
 function toast(msg, ms = 3200) {
   const el = $('#toast');
   el.textContent = msg;
-  el.hidden = false;
+  el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 // ───────────────────────── Library ─────────────────────────
 
 let coverUrls = [];
 
-async function renderLibrary() {
+async function renderLibrary({ enter = false } = {}) {
   const books = (await db.listBooks()).sort((a, b) => (b.lastReadAt || b.addedAt) - (a.lastReadAt || a.addedAt));
   coverUrls.forEach(URL.revokeObjectURL);
   coverUrls = [];
   $('#empty-state').hidden = books.length > 0;
   const list = $('#book-list');
+  list.classList.toggle('enter', enter);
   list.replaceChildren(...books.map(bookCard));
+}
+
+/** Short opacity (plus a hair of scale) when switching between library and reader. */
+function reveal(el) {
+  const frames = reduceMotion.matches
+    ? [{ opacity: 0 }, { opacity: 1 }]
+    : [{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }];
+  el.animate?.(frames, { duration: 220, easing: EASE_OUT });
 }
 
 function bookCard(book) {
@@ -100,14 +114,32 @@ function bookCard(book) {
   del.className = 'icon-btn book-del';
   del.setAttribute('aria-label', `Remove ${book.title}`);
   del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3"/></svg>';
-  del.addEventListener('click', async (e) => {
+  del.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!confirm(`Remove "${book.title}" from this device?`)) return;
-    await db.deleteBook(book.id);
-    renderLibrary();
+    document.querySelectorAll('.book.confirming').forEach((b) => b.classList.remove('confirming'));
+    li.classList.add('confirming');
+    clearTimeout(li._t);
+    li._t = setTimeout(() => li.classList.remove('confirming'), 6000);
+    cancel.focus({ preventScroll: true });
   });
 
-  li.append(open, del);
+  // In-page confirm: browser dialogs are blocked when the app is hosted inside another page.
+  const confirmBox = document.createElement('div');
+  confirmBox.className = 'confirm';
+  const q = document.createElement('p'); q.textContent = 'Remove from this device?';
+  const cancel = document.createElement('button'); cancel.textContent = 'Keep';
+  const remove = document.createElement('button'); remove.className = 'danger'; remove.textContent = 'Remove';
+  cancel.addEventListener('click', () => li.classList.remove('confirming'));
+  remove.addEventListener('click', async () => {
+    remove.disabled = true;
+    await db.deleteBook(book.id);
+    const done = () => renderLibrary();
+    if (reduceMotion.matches || !li.animate) return done();
+    li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 180, easing: EASE_OUT, fill: 'forwards' }).onfinish = done;
+  });
+  confirmBox.append(q, cancel, remove);
+
+  li.append(open, del, confirmBox);
   return li;
 }
 
@@ -173,7 +205,8 @@ async function openBook(id) {
 
   $('#library').hidden = true;
   $('#reader').hidden = false;
-  if (location.hash !== '#read/' + id) history.pushState({ read: id }, '', '#read/' + id);
+  if (!history.state?.read) history.pushState({ read: id }, '');
+  reveal($('#reader'));
   document.title = `${book.title} · Wordstream`;
   $('#stage-hint').textContent = R.i > 0 ? (isTouch ? 'Tap to resume' : 'Tap or press Space to resume') : (isTouch ? 'Tap to start' : 'Tap or press Space to start');
   renderWord();
@@ -189,18 +222,15 @@ function closeReader() {
   $('#reader').hidden = true;
   $('#library').hidden = false;
   document.title = 'Wordstream';
-  closeSheets();
+  closeSheets(true);
   renderLibrary();
+  reveal($('#library'));
 }
 
 function showLibrary() {
-  // Only step back through history if we put the reader there ourselves;
-  // otherwise (app opened straight onto a book link) going back would leave the app.
+  // Step back through the history entry we added, so the OS back gesture and this button agree.
   if (history.state?.read) history.back();
-  else {
-    history.replaceState(null, '', location.pathname + location.search);
-    closeReader();
-  }
+  else closeReader();
 }
 
 function renderWord() {
@@ -230,7 +260,9 @@ function updateChrome(force = false) {
   const chEnd = chapterStarts[ch + 1] ?? words.length;
   const leftInChapter = (chEnd - R.i) / settings.wpm;
   const leftInBook = (words.length - R.i) / settings.wpm;
-  $('#time-left').textContent = `${fmtDuration(Math.round(leftInChapter))} left in chapter · ${fmtDuration(Math.round(leftInBook))} in book`;
+  const tl = $('#time-left');
+  tl.firstChild.textContent = `${fmtDuration(Math.round(leftInChapter))} left in chapter`;
+  tl.lastChild.textContent = ` · ${fmtDuration(Math.round(leftInBook))} in book`;
   $('#wpm-num').textContent = settings.wpm;
 }
 
@@ -242,7 +274,7 @@ function play() {
   R.playing = true;
   document.body.classList.add('playing');
   $('#play').setAttribute('aria-label', 'Pause');
-  $('#context').hidden = true;
+  $('#context').classList.remove('show');
   R.ramp = settings.ramp ? 5 : 0;
   R.due = performance.now();
   renderWord();
@@ -340,7 +372,7 @@ function releaseWakeLock() { R.wakeLock?.release?.().catch(() => {}); R.wakeLock
 
 function showContext() {
   const box = $('#context');
-  if (!R.s || R.playing || !settings.context) { box.hidden = true; return; }
+  if (!R.s || R.playing || !settings.context) { box.classList.remove('show'); return; }
   const { words, paraStarts } = R.s;
   const pIdx = floorIndex(paraStarts, R.i);
   const from = paraStarts[Math.max(0, pIdx - 1)] ?? 0;
@@ -358,7 +390,7 @@ function showContext() {
   }
   const text = $('#context-text');
   text.replaceChildren(frag);
-  box.hidden = false;
+  box.classList.add('show');
   text.querySelector('.cur')?.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
@@ -386,18 +418,84 @@ function renderToc() {
 
 // ───────────────────────── Sheets & settings UI ─────────────────────────
 
+// Sheets use CSS transitions (interruptible) with the iOS sheet curve; closing is a little faster
+// than opening. On phones the handle tracks the finger 1:1 and a flick or a long pull dismisses.
+let openSheetEl = null;
+const scrimEl = $('#scrim');
+
 function openSheet(id) {
   pause();
-  closeSheets();
-  $('#scrim').hidden = false;
-  $(id).hidden = false;
+  const sheet = $(id);
+  if (openSheetEl === sheet) return;
+  if (openSheetEl) closeSheets(true);
+  openSheetEl = sheet;
+  for (const el of [sheet, scrimEl]) {
+    el.classList.remove('closing');
+    el.style.transform = ''; el.style.opacity = ''; el.style.transition = '';
+    el.hidden = false;
+  }
+  sheet.getBoundingClientRect(); // commit the off-screen start so the transition runs
+  sheet.classList.add('open');
+  scrimEl.classList.add('open');
   if (id === '#toc-sheet') $('#toc-list .cur')?.scrollIntoView({ block: 'center' });
 }
-function closeSheets() {
-  $('#scrim').hidden = true;
-  document.querySelectorAll('.sheet').forEach((s) => { s.hidden = true; });
+
+function closeSheets(instant = false) {
+  const sheet = openSheetEl;
+  openSheetEl = null;
+  if (!sheet) { scrimEl.hidden = true; return; }
+  const finish = () => {
+    if (openSheetEl === sheet) return; // reopened meanwhile
+    sheet.hidden = true;
+    sheet.classList.remove('closing');
+    if (!openSheetEl) { scrimEl.hidden = true; scrimEl.classList.remove('closing'); }
+  };
+  sheet.classList.remove('open', 'dragging');
+  scrimEl.classList.remove('open');
+  sheet.classList.add('closing');
+  scrimEl.classList.add('closing');
+  sheet.style.transform = ''; scrimEl.style.opacity = ''; scrimEl.style.transition = '';
+  if (instant) finish(); else setTimeout(finish, 320);
 }
-const sheetOpen = () => !$('#scrim').hidden;
+const sheetOpen = () => !!openSheetEl;
+
+function enableSheetDrag(sheet) {
+  let drag = null;
+  const phoneLayout = () => !matchMedia('(min-width: 760px)').matches;
+  for (const handle of sheet.querySelectorAll('.grabber, .sheet-head')) {
+    handle.addEventListener('pointerdown', (e) => {
+      // ignore a second finger, and presses that belong to buttons in the header
+      if (drag || !phoneLayout() || e.target.closest('button')) return;
+      drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), h: sheet.offsetHeight, dy: 0 };
+      handle.setPointerCapture(e.pointerId);
+      sheet.classList.add('dragging');
+      scrimEl.style.transition = 'none';
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      let dy = e.clientY - drag.y0;
+      if (dy < 0) dy = -Math.sqrt(-dy) * 2.5; // friction past the top instead of a hard stop
+      drag.dy = dy;
+      sheet.style.transform = `translateY(${dy}px)`; // write transform on the element itself
+      scrimEl.style.opacity = String(1 - Math.max(0, dy) / drag.h); // scrim follows the same source
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { dy, t0, h } = drag;
+      drag = null;
+      const velocity = Math.abs(dy) / Math.max(1, performance.now() - t0);
+      sheet.classList.remove('dragging');
+      if (dy > 8 && (dy > h * 0.4 || velocity > 0.11)) { closeSheets(); return; }
+      // snap back quickly
+      sheet.classList.add('closing'); scrimEl.style.transition = '';
+      sheet.style.transform = ''; scrimEl.style.opacity = '';
+      setTimeout(() => sheet.classList.remove('closing'), 320);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+}
+document.querySelectorAll('.sheet').forEach(enableSheetDrag);
 
 function bindSettings() {
   const range = (id, key, fmt) => {
@@ -465,8 +563,8 @@ $('#wpm-val').addEventListener('click', () => openSheet('#settings-sheet'));
 $('#rd-back').addEventListener('click', showLibrary);
 $('#rd-toc-btn').addEventListener('click', () => openSheet('#toc-sheet'));
 $('#rd-settings-btn').addEventListener('click', () => openSheet('#settings-sheet'));
-$('#scrim').addEventListener('click', closeSheets);
-document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
+scrimEl.addEventListener('click', () => closeSheets());
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeSheets()));
 
 const scrub = $('#scrub');
 scrub.addEventListener('input', () => seek(Number(scrub.value)));
@@ -493,9 +591,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 addEventListener('popstate', () => {
-  const m = location.hash.match(/^#read\/(.+)$/);
-  if (m) { if (!R.book || R.book.id !== m[1]) openBook(m[1]); }
-  else if (R.s) closeReader();
+  if (sheetOpen()) { closeSheets(); if (R.s) history.pushState({ read: R.book.id }, ''); return; }
+  if (!history.state?.read && R.s) closeReader();
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -534,7 +631,7 @@ $('#install-btn').addEventListener('click', async () => {
   $('#install-btn').hidden = true;
 });
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) ? 'iPad' : ''))) {
+if (!standalone && !embedded && /iPhone|iPad|iPod/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) ? 'iPad' : ''))) {
   const hint = $('#install-hint');
   hint.textContent = 'To install on iPhone or iPad: tap Share, then “Add to Home Screen”.';
   hint.hidden = false;
@@ -588,14 +685,12 @@ bindSettings();
 
 (async function boot() {
   try {
-    await renderLibrary();
+    await renderLibrary({ enter: true });
   } catch (err) {
     console.error(err);
     setStatus("Your browser blocked on-device storage (private browsing can do this), so books can't be saved.");
   }
   await importShared();
-  const m = location.hash.match(/^#read\/(.+)$/);
-  if (m) openBook(m[1]);
 })();
 
 // for tests
