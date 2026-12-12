@@ -1,10 +1,11 @@
 import { parseEpub, EpubError } from './epub.js';
 import { buildStream, delayFor, splitAtPivot, floorIndex, isSentenceEnd } from './stream.js';
 import * as db from './db.js';
-import { playIntro, finishIntro, showLandingStill, introSeen, introRunning, initDemo, setDemoActive } from './intro.js';
+import { playIntro, finishIntro, showLandingStill, introRunning, initDemo, setDemoActive } from './intro.js';
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
+const HOME_TITLE = document.title;
 const isTouch = matchMedia('(hover: none)').matches;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
@@ -63,6 +64,7 @@ async function renderLibrary({ enter = false } = {}) {
   coverUrls = [];
   $('#empty-state').hidden = books.length > 0;
   $('#library').classList.toggle('is-empty', books.length === 0);
+  try { localStorage.setItem('ws.hasBooks', books.length ? '1' : '0'); } catch { /* private mode */ }
   setDemoActive(books.length === 0 && !R.s);
   const list = $('#book-list');
   list.classList.toggle('enter', enter);
@@ -220,7 +222,7 @@ async function openBook(id) {
   $('#reader').hidden = false;
   if (!history.state?.read) history.pushState({ read: id }, '');
   reveal($('#reader'));
-  document.title = `${book.title} · Wordstream`;
+  document.title = `${book.title} · Readrail`;
   $('#stage-hint').textContent = R.i > 0 ? (isTouch ? 'Tap to resume' : 'Tap or press Space to resume') : (isTouch ? 'Tap to start' : 'Tap or press Space to start');
   renderWord();
   updateChrome(true);
@@ -234,7 +236,7 @@ function closeReader() {
   R.book = null; R.s = null;
   $('#reader').hidden = true;
   $('#library').hidden = false;
-  document.title = 'Wordstream';
+  document.title = HOME_TITLE;
   closeSheets(true);
   renderLibrary();
   reveal($('#library'));
@@ -668,9 +670,9 @@ installButtons.forEach((b) => b.addEventListener('click', async () => {
   installPrompt = null;
   installButtons.forEach((x) => { x.hidden = true; });
 }));
-addEventListener('appinstalled', () => toast('Wordstream is installed. Open it from your home screen or apps.'));
+addEventListener('appinstalled', () => toast('Readrail is installed. Open it from your home screen or apps.'));
 
-// Desktop "Open with Wordstream" for .epub files (installed app, Chromium)
+// Desktop "Open with Readrail" for .epub files (installed app, Chromium)
 if ('launchQueue' in window) {
   window.launchQueue.setConsumer(async (params) => {
     if (!params.files?.length) return;
@@ -679,7 +681,7 @@ if ('launchQueue' in window) {
   });
 }
 
-// Android "Share to Wordstream": the service worker stashes the file, we pick it up here.
+// Android "Share to Readrail": the service worker stashes the file, we pick it up here.
 async function importShared() {
   if (!new URLSearchParams(location.search).has('shared') || !('caches' in window)) return;
   history.replaceState(null, '', location.pathname);
@@ -727,10 +729,12 @@ $('#scroll-cue').addEventListener('click', (e) => { e.stopPropagation(); $('#how
   try {
     const empty = (await db.listBooks()).length === 0;
     await renderLibrary({ enter: true });
-    const sharing = new URLSearchParams(location.search).has('shared');
-    if (empty) (introSeen() || sharing ? showLandingStill() : playIntro());
+    // The inline script at the top of <body> already decided whether this visit gets the intro.
+    if (empty) (document.body.classList.contains('intro') ? playIntro() : showLandingStill());
+    else document.body.classList.remove('intro');
   } catch (err) {
     console.error(err);
+    showLandingStill(); // never leave the landing hidden behind an intro that can't run
     setStatus("Your browser blocked on-device storage (private browsing can do this), so books can't be saved.");
   }
   await importShared();

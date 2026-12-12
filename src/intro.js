@@ -5,7 +5,7 @@ import { buildStream, delayFor, splitAtPivot } from './stream.js';
 
 const MESSAGE = "Hey. You're reading this one word at a time. Your eyes haven't moved once. " +
   'You definitely can read this, huh? That was 240 words a minute. Welcome to';
-const TITLE = 'Wordstream';
+const TITLE = 'Readrail';
 const PACE = { wpm: 240, adaptive: true, sentencePause: 1.3, paraPause: 1.3 };
 const SEEN_KEY = 'ws.introSeen';
 

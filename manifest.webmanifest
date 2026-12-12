@@ -1,7 +1,7 @@
 {
-  "name": "Wordstream",
-  "short_name": "Wordstream",
-  "description": "A one-word-at-a-time (RSVP) speed reader for EPUB books.",
+  "name": "Readrail",
+  "short_name": "Readrail",
+  "description": "A free speed reader for EPUB books that shows one word at a time, so your eyes stay still. Works offline; books stay on your device.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -31,11 +31,11 @@ with sync_playwright() as p:
             seen_words.add(page.inner_text("#hero-title").replace("\n", ""))
             page.wait_for_timeout(230)
         page.screenshot(path=str(shots / f"{name}-intro.png"))
-        check(len(seen_words) >= 3 and "Wordstream" not in seen_words, f"[{name}] intro shows words one at a time {sorted(seen_words)}")
+        check(len(seen_words) >= 3 and "Readrail" not in seen_words, f"[{name}] intro shows words one at a time {sorted(seen_words)}")
         if name == "phone":
             t0 = time.time()
             page.wait_for_function("!document.body.classList.contains('intro')", timeout=30000)
-            check(page.inner_text("#hero-title").replace("\n", "") == "Wordstream", f"[{name}] intro ends on the title ({time.time() - t0 + 4:.0f}s total)")
+            check(page.inner_text("#hero-title").replace("\n", "") == "Readrail", f"[{name}] intro ends on the title ({time.time() - t0 + 4:.0f}s total)")
         else:
             page.click("#intro-skip")
             check(not page.evaluate("document.body.classList.contains('intro')"), f"[{name}] skip ends the intro")
@@ -199,6 +199,18 @@ with sync_playwright() as p:
         page.wait_for_timeout(600)
         check(page.locator(".book").count() == 1, f"[{name}] in-page confirm removes the book")
         ctx.close()
+    # Search engines and link previews: metadata present, landing visible without JavaScript or intro
+    ctx = browser.new_context(java_script_enabled=False)
+    page = ctx.new_page(); page.goto(base + "/")
+    meta = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"], meta[name=description]')].map(m => [m.getAttribute('property') || m.name, m.content]))""")
+    check(all(k in meta for k in ["og:title", "og:description", "og:image", "og:url", "twitter:card", "description"]) and meta["og:image"].startswith("https://"), "[seo] Open Graph and Twitter tags present")
+    check(page.is_visible("h1#hero-title") and page.is_visible(".hero-lede") and page.is_visible(".faq"), "[seo] landing readable without JavaScript")
+    check(page.locator("h1").count() == 1, "[seo] exactly one h1")
+    ctx.close()
+    ctx = browser.new_context(user_agent="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
+    page = ctx.new_page(); page.goto(base + "/"); page.wait_for_timeout(1500)
+    check(not page.evaluate("document.body.classList.contains('intro')") and page.is_visible(".hero-lede") and page.inner_text("#hero-title").replace("\n", "") == "Readrail", "[seo] crawlers get the finished landing, no intro")
+    ctx.close()
     browser.close()
 
 print("\nERRORS:" if errors else "\nAll checks passed.")

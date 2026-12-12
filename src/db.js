@@ -1,7 +1,7 @@
 // Tiny IndexedDB wrapper. Book metadata and book text live in separate stores
 // so the library can be listed without loading every book's text.
 
-const DB_NAME = 'wordstream';
+const DB_NAME = 'wordstream'; // original name; kept so existing libraries survive the rename to Readrail
 const VERSION = 1;
 let dbPromise;
 
@@ -16,7 +16,7 @@ function open() {
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
-      req.onblocked = () => reject(new Error('Close other Wordstream tabs and reload.'));
+      req.onblocked = () => reject(new Error('Close other Readrail tabs and reload.'));
     });
   }
   return dbPromise;

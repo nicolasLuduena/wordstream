@@ -145,7 +145,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .lib-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand h1 { font-size: 24px; letter-spacing: -0.02em; margin: 0; }
+.brand-name { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
 .brand-mark { width: 28px; height: 28px; stroke: none; fill: var(--muted); flex: none; }
 .brand-mark .pivot { fill: var(--accent); }
 
@@ -199,6 +199,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 /* Reading mode: rails sit close to the word at reading width, and draw in from the centre. */
 body.intro .hero .rail { transform: scaleX(0.68); }
 body.intro .hero-line:not(.drawn) .rail { clip-path: inset(0 50% 0 50%); }
+body.intro .hero-line:not(.drawn) .hero-word { visibility: hidden; }
 
 .intro-cap {
   position: absolute; left: 0; right: 0; top: calc(100% + 22px); margin: 0;
@@ -222,14 +223,14 @@ body.intro .scroll-cue { opacity: 0; visibility: hidden; transition: opacity 150
 .hero-lede { font-size: clamp(17px, 2.2vw, 20px); line-height: 1.5; color: var(--muted); margin: 0 auto 26px; max-width: 30em; text-wrap: balance; }
 .hero-after .hint { margin: 14px 0 0; }
 /* Entrance after the intro: lede, then button, then hint, non-uniform delays, ease-out. */
-.hero-after > *, .how, .devices, .replay, #library.is-empty .lib-footer {
+.hero-after > *, .how, .devices, .faq, .replay, #library.is-empty .lib-footer {
   transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out), visibility 0s;
 }
 .hero-after > :nth-child(1) { transition-delay: 350ms; }
 .hero-after > :nth-child(2) { transition-delay: 430ms; }
 .hero-after > :nth-child(3) { transition-delay: 490ms; }
-.how, .devices, .replay, #library.is-empty .lib-footer { transition-delay: 600ms; }
-body.intro .hero-after > *, body.intro .how, body.intro .devices, body.intro .replay, body.intro #library.is-empty .lib-footer {
+.how, .devices, .faq, .replay, #library.is-empty .lib-footer { transition-delay: 600ms; }
+body.intro .hero-after > *, body.intro .how, body.intro .devices, body.intro .faq, body.intro .replay, body.intro #library.is-empty .lib-footer {
   opacity: 0; transform: translateY(10px); visibility: hidden; pointer-events: none;
   transition: opacity 150ms ease, transform 150ms ease, visibility 0s 150ms; transition-delay: 0s;
 }
@@ -296,6 +297,14 @@ body.intro .intro-skip { opacity: 1; visibility: visible; transition: opacity 30
 .device p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
 .device p b { color: var(--text); font-weight: 600; }
 .device-install { align-self: flex-start; margin-top: 4px; }
+
+/* Questions */
+.faq { max-width: 980px; margin: 0 auto; padding-block: clamp(40px, 7vw, 80px) 0; }
+.faq h2 { margin: 0 0 22px; font-size: clamp(26px, 4vw, 34px); line-height: 1.1; letter-spacing: -0.02em; }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px 48px; }
+@media (min-width: 760px) { .faq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qa h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -0.01em; }
+.qa p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.55; }
 
 .book-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
 @media (max-width: 460px) { .book-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; } }
@@ -533,7 +542,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-bottom-
 @media (prefers-reduced-motion: reduce) {
   .hero .rail, body.intro .hero .rail { transform: none !important; transition: opacity 200ms ease !important; }
   body.intro .hero-line:not(.drawn) .rail { clip-path: none; opacity: 0; }
-  .hero-after > *, .how, .devices, .replay { transform: none !important; }
+  .hero-after > *, .how, .devices, .faq, .replay { transform: none !important; }
   /* Fewer, gentler: keep fades, drop movement. */
   .sheet, .scrim, .toast, .context { transition-property: opacity !important; transition-duration: 200ms !important; }
   .sheet { transform: none !important; opacity: 0; }
