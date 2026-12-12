@@ -17,7 +17,7 @@ if (embedded) root.classList.add('embedded');
 // ───────────────────────── Settings ─────────────────────────
 
 const DEFAULTS = {
-  wpm: 300, adaptive: true, sentencePause: 1.2, paraPause: 1.8, ramp: true,
+  wpm: 240, adaptive: true, sentencePause: 1.2, paraPause: 1.8, ramp: true,
   theme: 'dark', font: 'sans', size: 1, orp: true, context: true,
 };
 const settings = (() => {
