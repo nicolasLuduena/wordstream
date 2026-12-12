@@ -1,4 +1,4 @@
-# Readrail
+# Wordstream
 
 A speed reader for EPUB books that shows one word at a time (RSVP), with the focus letter of each word held in the same spot so your eyes never have to move.
 
@@ -41,7 +41,7 @@ The app has to be served over HTTPS to install. Since this repo is private, the 
 Then open the URL on the device:
 
 - **iPhone / iPad (Safari)**: Share → *Add to Home Screen*.
-- **Android (Chrome)**: menu → *Install app* (or the "Install as app" link at the bottom of the library). Once installed, Readrail shows up when you share an `.epub` file.
+- **Android (Chrome)**: menu → *Install app* (or the "Install as app" link at the bottom of the library). Once installed, Wordstream shows up when you share an `.epub` file.
 - **Desktop (Chrome / Edge)**: install icon in the address bar. Installed, it can open `.epub` files directly.
 
 After changing any app file, bump `VERSION` in `sw.js` so installed copies pick up the update.

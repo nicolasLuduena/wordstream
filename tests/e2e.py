@@ -31,11 +31,11 @@ with sync_playwright() as p:
             seen_words.add(page.inner_text("#hero-title").replace("\n", ""))
             page.wait_for_timeout(230)
         page.screenshot(path=str(shots / f"{name}-intro.png"))
-        check(len(seen_words) >= 3 and "Readrail" not in seen_words, f"[{name}] intro shows words one at a time {sorted(seen_words)}")
+        check(len(seen_words) >= 3 and "Wordstream" not in seen_words, f"[{name}] intro shows words one at a time {sorted(seen_words)}")
         if name == "phone":
             t0 = time.time()
             page.wait_for_function("!document.body.classList.contains('intro')", timeout=30000)
-            check(page.inner_text("#hero-title").replace("\n", "") == "Readrail", f"[{name}] intro ends on the title ({time.time() - t0 + 4:.0f}s total)")
+            check(page.inner_text("#hero-title").replace("\n", "") == "Wordstream", f"[{name}] intro ends on the title ({time.time() - t0 + 4:.0f}s total)")
         else:
             page.click("#intro-skip")
             check(not page.evaluate("document.body.classList.contains('intro')"), f"[{name}] skip ends the intro")
@@ -209,7 +209,7 @@ with sync_playwright() as p:
     ctx.close()
     ctx = browser.new_context(user_agent="Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
     page = ctx.new_page(); page.goto(base + "/"); page.wait_for_timeout(1500)
-    check(not page.evaluate("document.body.classList.contains('intro')") and page.is_visible(".hero-lede") and page.inner_text("#hero-title").replace("\n", "") == "Readrail", "[seo] crawlers get the finished landing, no intro")
+    check(not page.evaluate("document.body.classList.contains('intro')") and page.is_visible(".hero-lede") and page.inner_text("#hero-title").replace("\n", "") == "Wordstream", "[seo] crawlers get the finished landing, no intro")
     ctx.close()
     browser.close()
 

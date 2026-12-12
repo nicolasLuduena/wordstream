@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://readrail.ctrl-intro.click/sitemap.xml
+Sitemap: https://wordstream.ctrl-intro.click/sitemap.xml
