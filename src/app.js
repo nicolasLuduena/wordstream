@@ -36,11 +36,18 @@ const settings = (() => {
 function saveSettings() {
   try { localStorage.setItem('ws.settings', JSON.stringify(settings)); } catch { /* private mode */ }
 }
+const LIGHT_SKINS = new Set(['sepia', 'paper', 'light']);
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+/** "Auto" follows the device: Dark at night, Light by day. */
+const resolvedSkin = () => (settings.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : settings.theme);
+systemDark.addEventListener?.('change', () => { if (settings.theme === 'auto') applyLook(); });
+
 function applyLook() {
-  root.dataset.skin = settings.theme;
+  const skin = resolvedSkin();
+  root.dataset.skin = skin;
   root.dataset.font = settings.font;
   root.dataset.orp = settings.orp ? 'on' : 'off';
-  screenPlugin?.setStatusBarStyle({ lightContent: settings.theme === 'dark' || settings.theme === 'black' }).catch(() => {});
+  screenPlugin?.setStatusBarStyle({ lightContent: !LIGHT_SKINS.has(skin) }).catch(() => {});
   root.style.setProperty('--user-size', settings.size);
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]').content = bg || '#14110e';
