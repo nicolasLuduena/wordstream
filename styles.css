@@ -158,6 +158,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #library.is-empty { max-width: none; padding-top: 0; }
 #library.is-empty .lib-header { display: none; }
+#library.is-empty .lib-footer { display: none; } /* the landing has its own install section */
 
 .hero {
   position: relative; min-height: 100svh;
@@ -221,14 +222,14 @@ body.intro .scroll-cue { opacity: 0; visibility: hidden; transition: opacity 150
 .hero-lede { font-size: clamp(17px, 2.2vw, 20px); line-height: 1.5; color: var(--muted); margin: 0 auto 26px; max-width: 30em; text-wrap: balance; }
 .hero-after .hint { margin: 14px 0 0; }
 /* Entrance after the intro: lede, then button, then hint, non-uniform delays, ease-out. */
-.hero-after > *, .how, .replay, #library.is-empty .lib-footer {
+.hero-after > *, .how, .devices, .replay, #library.is-empty .lib-footer {
   transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out), visibility 0s;
 }
 .hero-after > :nth-child(1) { transition-delay: 350ms; }
 .hero-after > :nth-child(2) { transition-delay: 430ms; }
 .hero-after > :nth-child(3) { transition-delay: 490ms; }
-.how, .replay, #library.is-empty .lib-footer { transition-delay: 600ms; }
-body.intro .hero-after > *, body.intro .how, body.intro .replay, body.intro #library.is-empty .lib-footer {
+.how, .devices, .replay, #library.is-empty .lib-footer { transition-delay: 600ms; }
+body.intro .hero-after > *, body.intro .how, body.intro .devices, body.intro .replay, body.intro #library.is-empty .lib-footer {
   opacity: 0; transform: translateY(10px); visibility: hidden; pointer-events: none;
   transition: opacity 150ms ease, transform 150ms ease, visibility 0s 150ms; transition-delay: 0s;
 }
@@ -272,6 +273,29 @@ body.intro .intro-skip { opacity: 1; visibility: visible; transition: opacity 30
 .point h3 { margin: 0 0 6px; font-size: 19px; letter-spacing: -0.01em; line-height: 1.25; }
 .point p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.55; max-width: 34em; }
 .replay { text-align: center; margin: 32px 0 0; }
+
+/* Install on any device */
+.devices { max-width: 980px; margin: 0 auto; padding-block: clamp(40px, 7vw, 80px) 8px; }
+.devices h2 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 34px); line-height: 1.1; letter-spacing: -0.02em; }
+.devices-lede { margin: 0 0 26px; color: var(--muted); max-width: 40em; line-height: 1.55; }
+.device-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 760px) { .device-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+.device {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface); border-radius: 18px; padding: 20px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.device.is-current { order: -1; box-shadow: inset 0 0 0 2px var(--accent); }
+@media (min-width: 760px) { .device.is-current { order: 0; } }
+.device-head { display: flex; align-items: center; gap: 10px; }
+.device-head h3 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+.device-icon { width: 22px; height: 22px; color: var(--muted); stroke-width: 1.6; flex: none; }
+.device.is-current .device-icon { color: var(--accent); }
+.device-tag:empty { display: none; }
+.device-tag { align-self: flex-start; margin-bottom: -2px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); white-space: nowrap; }
+.device p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.device p b { color: var(--text); font-weight: 600; }
+.device-install { align-self: flex-start; margin-top: 4px; }
 
 .book-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
 @media (max-width: 460px) { .book-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; } }
@@ -509,7 +533,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-bottom-
 @media (prefers-reduced-motion: reduce) {
   .hero .rail, body.intro .hero .rail { transform: none !important; transition: opacity 200ms ease !important; }
   body.intro .hero-line:not(.drawn) .rail { clip-path: none; opacity: 0; }
-  .hero-after > *, .how, .replay { transform: none !important; }
+  .hero-after > *, .how, .devices, .replay { transform: none !important; }
   /* Fewer, gentler: keep fades, drop movement. */
   .sheet, .scrim, .toast, .context { transition-property: opacity !important; transition-duration: 200ms !important; }
   .sheet { transform: none !important; opacity: 0; }

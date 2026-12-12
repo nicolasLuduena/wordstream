@@ -15,7 +15,9 @@ def check(cond, msg):
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
     for name, viewport in [("phone", {"width": 390, "height": 844}), ("desktop", {"width": 1280, "height": 800})]:
-        ctx = browser.new_context(viewport=viewport, has_touch=name == "phone", is_mobile=name == "phone")
+        android_ua = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
+        ctx = browser.new_context(viewport=viewport, has_touch=name == "phone", is_mobile=name == "phone",
+                                  **({"user_agent": android_ua} if name == "phone" else {}))
         page = ctx.new_page()
         page.on("console", lambda m: m.type == "error" and errors.append(f"[{name}] console: {m.text}"))
         page.on("pageerror", lambda e: errors.append(f"[{name}] pageerror: {e}"))
@@ -43,6 +45,11 @@ with sync_playwright() as p:
         d1 = page.inner_text("#demo-word"); page.locator(".demo").scroll_into_view_if_needed(); page.wait_for_timeout(1200)
         check(page.inner_text("#demo-word") != d1, f"[{name}] speed demo plays when in view")
         page.click("#demo-speeds button[data-wpm='600']")
+        expect = "android" if name == "phone" else "computer"
+        cur = page.evaluate("[...document.querySelectorAll('.device.is-current')].map(d => d.dataset.platform)")
+        check(cur == [expect] and page.locator(".device").count() == 3, f"[{name}] install help covers 3 platforms, highlights {expect} ({cur})")
+        page.locator("#devices").scroll_into_view_if_needed(); page.wait_for_timeout(300)
+        page.screenshot(path=str(shots / f"{name}-devices.png"))
         page.screenshot(path=str(shots / f"{name}-demo.png"))
         page.reload(); page.wait_for_selector("#empty-state:not([hidden])")
         check(not page.evaluate("document.body.classList.contains('intro')"), f"[{name}] intro doesn't replay on later visits")
@@ -149,6 +156,8 @@ with sync_playwright() as p:
         page.click("#rd-back")
         page.wait_for_selector("#library:not([hidden])")
         check("%" in page.inner_text(".book-sub"), f"[{name}] library shows progress")
+        hint = page.inner_text("#install-hint")
+        check(("⋮" in hint) if name == "phone" else ("address bar" in hint), f"[{name}] library footer hint matches the device: {hint}")
 
         # EPUB 2 import (NCX + sloppy HTML)
         page.set_input_files("#file-input", str(fixtures / "old-format.epub"))

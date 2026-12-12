@@ -12,17 +12,6 @@ const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const embedded = (() => { try { return window.top !== window.self; } catch { return true; } })();
 if (embedded) root.classList.add('embedded');
 
-// ───────────────────────── Native (iOS app) ─────────────────────────
-// In the iOS app, Capacitor's runtime and plugins are loaded as plain scripts before this module
-// (see scripts/build-native.mjs). On the web none of this exists and every call below is a no-op.
-const capacitor = globalThis.capacitorExports;
-const native = !!capacitor?.Capacitor?.isNativePlatform?.();
-const nativeApp = native ? globalThis.capacitorApp?.App : null;
-const haptics = native ? globalThis.capacitorHaptics?.Haptics : null;
-const screenPlugin = native ? capacitor.registerPlugin('Screen') : null;
-if (native) root.classList.add('native');
-/** A light tap the hand can feel, for deliberate actions only (never per word). */
-function haptic() { haptics?.impact({ style: 'LIGHT' }).catch(() => {}); }
 
 // ───────────────────────── Settings ─────────────────────────
 
@@ -37,7 +26,6 @@ const settings = (() => {
 function saveSettings() {
   try { localStorage.setItem('ws.settings', JSON.stringify(settings)); } catch { /* private mode */ }
 }
-const LIGHT_SKINS = new Set(['sepia', 'paper', 'light']);
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 /** "Auto" follows the device: Dark at night, Light by day. */
 const resolvedSkin = () => (settings.theme === 'auto' ? (systemDark.matches ? 'dark' : 'light') : settings.theme);
@@ -48,7 +36,6 @@ function applyLook() {
   root.dataset.skin = skin;
   root.dataset.font = settings.font;
   root.dataset.orp = settings.orp ? 'on' : 'off';
-  screenPlugin?.setStatusBarStyle({ lightContent: !LIGHT_SKINS.has(skin) }).catch(() => {});
   root.style.setProperty('--user-size', settings.size);
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]').content = bg || '#14110e';
@@ -320,7 +307,7 @@ function pause() {
   showContext();
 }
 
-const toggle = () => { haptic(); return R.playing ? pause() : play(); };
+const toggle = () => (R.playing ? pause() : play());
 
 function schedule() {
   const word = R.s.words[R.i];
@@ -390,11 +377,9 @@ let saveSoonTimer;
 function saveProgressSoon() { clearTimeout(saveSoonTimer); saveSoonTimer = setTimeout(saveProgress, 600); }
 
 async function requestWakeLock() {
-  if (screenPlugin) { screenPlugin.keepAwake({ enabled: true }).catch(() => {}); return; }
   try { R.wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported or denied */ }
 }
 function releaseWakeLock() {
-  screenPlugin?.keepAwake({ enabled: false }).catch(() => {});
   R.wakeLock?.release?.().catch(() => {}); R.wakeLock = null;
 }
 
@@ -440,7 +425,7 @@ function renderToc() {
     const name = document.createElement('span'); name.textContent = t;
     const pct = document.createElement('small'); pct.textContent = Math.round((chapterStarts[k] / Math.max(1, words.length)) * 100) + '%';
     b.append(name, pct);
-    b.addEventListener('click', () => { haptic(); closeSheets(); seek(chapterStarts[k]); });
+    b.addEventListener('click', () => { closeSheets(); seek(chapterStarts[k]); });
     li.append(b);
     return li;
   }));
@@ -515,7 +500,7 @@ function enableSheetDrag(sheet) {
       drag = null;
       const velocity = Math.abs(dy) / Math.max(1, performance.now() - t0);
       sheet.classList.remove('dragging');
-      if (dy > 8 && (dy > h * 0.4 || velocity > 0.11)) { haptic(); closeSheets(); return; }
+      if (dy > 8 && (dy > h * 0.4 || velocity > 0.11)) { closeSheets(); return; }
       // snap back quickly
       sheet.classList.add('closing'); scrimEl.style.transition = '';
       sheet.style.transform = ''; scrimEl.style.opacity = '';
@@ -648,25 +633,42 @@ addEventListener('drop', (e) => {
 
 // ───────────────────────── Install & OS integration ─────────────────────────
 
+// Install help for whichever device this is. Naming the OS is the point here, so the user agent is
+// the right signal (it decides which instructions to show, not what the page can do).
+const ua = navigator.userAgent;
+const platform = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) ? 'apple'
+  : /Android/.test(ua) ? 'android' : 'computer';
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const SHORT_HINT = {
+  apple: 'To install: in Safari, tap Share, then “Add to Home Screen”.',
+  android: 'To install: in Chrome, open the ⋮ menu and tap “Add to home screen”.',
+  computer: 'To install: in Chrome or Edge, click the install icon in the address bar. In Safari on a Mac, choose File → Add to Dock.',
+};
+
+const current = document.querySelector(`.device[data-platform="${platform}"]`);
+current?.classList.add('is-current');
+if (current) current.querySelector('.device-tag').textContent = standalone ? 'Installed here' : 'This device';
+if (!standalone && !embedded) {
+  const hint = $('#install-hint');
+  hint.textContent = SHORT_HINT[platform];
+  hint.hidden = false;
+}
+
 let installPrompt = null;
+const installButtons = [$('#install-btn'), current?.querySelector('.device-install')].filter(Boolean);
 addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installPrompt = e;
-  $('#install-btn').hidden = false;
+  installButtons.forEach((b) => { b.hidden = false; });
 });
-$('#install-btn').addEventListener('click', async () => {
+installButtons.forEach((b) => b.addEventListener('click', async () => {
   if (!installPrompt) return;
   installPrompt.prompt();
   await installPrompt.userChoice.catch(() => {});
   installPrompt = null;
-  $('#install-btn').hidden = true;
-});
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if (!standalone && !embedded && !native && /iPhone|iPad|iPod/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) ? 'iPad' : ''))) {
-  const hint = $('#install-hint');
-  hint.textContent = 'To install on iPhone or iPad: tap Share, then “Add to Home Screen”.';
-  hint.hidden = false;
-}
+  installButtons.forEach((x) => { x.hidden = true; });
+}));
+addEventListener('appinstalled', () => toast('Wordstream is installed. Open it from your home screen or apps.'));
 
 // Desktop "Open with Wordstream" for .epub files (installed app, Chromium)
 if ('launchQueue' in window) {
@@ -694,7 +696,7 @@ async function importShared() {
   else toast("The shared file didn't arrive. Try adding it with “Add EPUB”.");
 }
 
-if (!native && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker not registered', e));
 }
 
@@ -720,23 +722,6 @@ $('#intro-skip').addEventListener('click', (e) => { e.stopPropagation(); finishI
 $('#hero').addEventListener('click', () => { if (introRunning()) finishIntro(); });
 $('#replay-intro').addEventListener('click', () => playIntro());
 $('#scroll-cue').addEventListener('click', (e) => { e.stopPropagation(); $('#how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
-
-// iOS: "Open in Wordstream" / "Copy to Wordstream" from Files, Mail, Safari downloads or the share sheet.
-// iOS copies the book into the app's Inbox folder and hands us its file:// URL.
-nativeApp?.addListener('appUrlOpen', async ({ url }) => {
-  if (!/^file:/i.test(url) || !/\.epub$/i.test(url.split('?')[0])) return;
-  try {
-    const res = await fetch(capacitor.Capacitor.convertFileSrc(url));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const name = decodeURIComponent(url.split('/').pop());
-    const file = new File([await res.blob()], name, { type: 'application/epub+zip' });
-    if (R.s) closeReader();
-    importFiles([file]);
-  } catch (err) {
-    console.error(err);
-    toast("Couldn't open that book. Try “Add EPUB” instead.");
-  }
-});
 
 (async function boot() {
   try {

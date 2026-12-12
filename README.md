@@ -15,11 +15,7 @@ It's a plain static web app with no build step and no server-side code. Books ar
 - Keeps the screen awake while playing, pauses when you switch apps
 - Keyboard: `Space` play/pause · `←` `→` word · `Shift`+`←` `→` sentence · `↑` `↓` speed · `Esc` library
 - Add books by file picker, drag and drop, **"Open with"** on desktop (installed app), or the **Android share sheet**
-
-## iPhone app
-
-There's also a native iOS build, made for free on GitHub's Mac machines and installed with
-SideStore using a free Apple ID. See **[IOS.md](IOS.md)**.
+- First visit opens with a 240 wpm intro; the landing explains how to install on iPhone/iPad, Android and computers
 
 ## Run it locally
 
@@ -70,7 +66,6 @@ vendor/jszip.min.js     unzips EPUBs (JSZip, MIT)
 
 ## Roadmap ideas
 
-- Android build from the same Capacitor project
 - PDF, Markdown, pasted text and web articles
 - Sync position across devices
 - Text-to-speech "spoken mode"
