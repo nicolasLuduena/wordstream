@@ -1,6 +1,6 @@
 // Offline support: the whole app is cached on first visit, so it opens without a connection.
 // Bump VERSION whenever any shell file changes so installed copies pick up the update.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL_CACHE = `ws-shell-${VERSION}`;
 const SHARE_CACHE = 'ws-share-inbox';
 const SHELL = [
@@ -9,6 +9,7 @@ const SHELL = [
   './styles.css',
   './manifest.webmanifest',
   './src/app.js',
+  './src/intro.js',
   './src/epub.js',
   './src/stream.js',
   './src/db.js',

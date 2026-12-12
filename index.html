@@ -37,12 +37,57 @@
 
     <div id="lib-status" class="lib-status" role="status" aria-live="polite" hidden></div>
 
-    <div id="empty-state" class="empty" hidden>
-      <div class="empty-demo" aria-hidden="true"><span class="l">rea</span><span class="p">d</span><span class="r">ing</span></div>
-      <h2>Read one word at a time.</h2>
-      <p>Add an EPUB book and it opens as a focused word stream. Everything stays on this device, and it works offline.</p>
-      <label class="btn primary big" for="file-input">Choose an EPUB</label>
-      <p class="hint">or drop a file anywhere on this page</p>
+    <!-- Landing: shown while the library is empty. On a first visit it opens with a 240 wpm
+         intro in the reader's own style, then the rails part and the page appears around the title. -->
+    <div id="empty-state" class="landing" hidden>
+      <section class="hero" id="hero" aria-labelledby="hero-title">
+        <p class="sr-only" id="intro-text">You're reading this one word at a time. Your eyes haven't moved once. That was 240 words a minute.</p>
+        <div class="hero-line" id="hero-line">
+          <div class="rail top" aria-hidden="true"></div>
+          <h2 class="hero-word" id="hero-title" aria-label="Wordstream"><span class="w-left" aria-hidden="true">Wor</span><span class="w-pivot" aria-hidden="true">d</span><span class="w-right" aria-hidden="true">stream</span></h2>
+          <div class="rail bottom" aria-hidden="true"></div>
+          <p class="intro-cap" aria-hidden="true">240 words a minute</p>
+        </div>
+        <div class="hero-after">
+          <p class="hero-lede">Read your books one word at a time. The words come to you, so your eyes can stay still.</p>
+          <div class="hero-cta"><label class="btn primary big" for="file-input">Choose an EPUB</label></div>
+          <p class="hint">or drop a file anywhere · books never leave this device</p>
+        </div>
+        <button class="intro-skip" id="intro-skip" type="button">Skip</button>
+        <button class="scroll-cue" id="scroll-cue" type="button">How it works<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </section>
+
+      <section class="how" id="how" aria-label="How it works">
+        <div class="demo">
+          <div class="demo-line">
+            <div class="rail top" aria-hidden="true"></div>
+            <div class="demo-word" id="demo-word" aria-hidden="true"><span class="w-left"></span><span class="w-pivot"></span><span class="w-right"></span></div>
+            <div class="rail bottom" aria-hidden="true"></div>
+          </div>
+          <div class="demo-speeds" id="demo-speeds" role="radiogroup" aria-label="Demo speed">
+            <button type="button" role="radio" data-wpm="240" aria-checked="true">240</button>
+            <button type="button" role="radio" data-wpm="400" aria-checked="false">400</button>
+            <button type="button" role="radio" data-wpm="600" aria-checked="false">600</button>
+            <span>words a minute</span>
+          </div>
+        </div>
+        <div class="points">
+          <div class="point">
+            <h3>The words come to you</h3>
+            <p>Every word lands in the same spot, lined up on its focus letter, so your eyes never travel across a page.</p>
+          </div>
+          <div class="point">
+            <h3>At your pace</h3>
+            <p>Anywhere from 100 to 1,000 words a minute. Long words and sentence ends get an extra beat, and pausing shows the whole paragraph.</p>
+          </div>
+          <div class="point">
+            <h3>Your books stay yours</h3>
+            <p>EPUBs are opened on this device and never uploaded. It works offline and remembers your place in every book.</p>
+          </div>
+        </div>
+      </section>
+
+      <p class="replay"><button id="replay-intro" class="link-btn" type="button">Replay the intro</button></p>
     </div>
 
     <ul id="book-list" class="book-list"></ul>

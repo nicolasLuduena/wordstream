@@ -21,6 +21,31 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(f"[{name}] pageerror: {e}"))
         page.goto(base + "/")
         page.wait_for_selector("#empty-state:not([hidden])")
+        # First visit: the intro plays in reading mode, then opens into the landing
+        check(page.evaluate("document.body.classList.contains('intro')"), f"[{name}] intro starts on first visit")
+        page.wait_for_timeout(2600)
+        seen_words = set()
+        for _ in range(6):
+            seen_words.add(page.inner_text("#hero-title").replace("\n", ""))
+            page.wait_for_timeout(230)
+        page.screenshot(path=str(shots / f"{name}-intro.png"))
+        check(len(seen_words) >= 3 and "Wordstream" not in seen_words, f"[{name}] intro shows words one at a time {sorted(seen_words)}")
+        if name == "phone":
+            t0 = time.time()
+            page.wait_for_function("!document.body.classList.contains('intro')", timeout=30000)
+            check(page.inner_text("#hero-title").replace("\n", "") == "Wordstream", f"[{name}] intro ends on the title ({time.time() - t0 + 4:.0f}s total)")
+        else:
+            page.click("#intro-skip")
+            check(not page.evaluate("document.body.classList.contains('intro')"), f"[{name}] skip ends the intro")
+        page.wait_for_timeout(900)
+        check(page.is_visible(".hero-lede") and page.is_visible(".hero-cta label"), f"[{name}] landing content appears")
+        page.screenshot(path=str(shots / f"{name}-landing.png"))
+        d1 = page.inner_text("#demo-word"); page.locator(".demo").scroll_into_view_if_needed(); page.wait_for_timeout(1200)
+        check(page.inner_text("#demo-word") != d1, f"[{name}] speed demo plays when in view")
+        page.click("#demo-speeds button[data-wpm='600']")
+        page.screenshot(path=str(shots / f"{name}-demo.png"))
+        page.reload(); page.wait_for_selector("#empty-state:not([hidden])")
+        check(not page.evaluate("document.body.classList.contains('intro')"), f"[{name}] intro doesn't replay on later visits")
         page.screenshot(path=str(shots / f"{name}-empty.png"))
 
         # Import EPUB 3 → should open straight into the reader

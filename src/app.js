@@ -1,6 +1,7 @@
 import { parseEpub, EpubError } from './epub.js';
 import { buildStream, delayFor, splitAtPivot, floorIndex, isSentenceEnd } from './stream.js';
 import * as db from './db.js';
+import { playIntro, finishIntro, showLandingStill, introSeen, introRunning, initDemo, setDemoActive } from './intro.js';
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
@@ -74,6 +75,8 @@ async function renderLibrary({ enter = false } = {}) {
   coverUrls.forEach(URL.revokeObjectURL);
   coverUrls = [];
   $('#empty-state').hidden = books.length > 0;
+  $('#library').classList.toggle('is-empty', books.length === 0);
+  setDemoActive(books.length === 0 && !R.s);
   const list = $('#book-list');
   list.classList.toggle('enter', enter);
   list.replaceChildren(...books.map(bookCard));
@@ -170,6 +173,7 @@ function setStatus(msg) {
 }
 
 async function importFiles(fileList, { openSingle = true } = {}) {
+  finishIntro();
   const files = [...fileList];
   let lastId = null, added = 0;
   for (const file of files) {
@@ -223,6 +227,8 @@ async function openBook(id) {
   $('#scrub').max = String(R.s.words.length - 1);
   renderToc();
 
+  finishIntro();
+  setDemoActive(false);
   $('#library').hidden = true;
   $('#reader').hidden = false;
   if (!history.state?.read) history.pushState({ read: id }, '');
@@ -594,6 +600,7 @@ const scrub = $('#scrub');
 scrub.addEventListener('input', () => seek(Number(scrub.value)));
 
 document.addEventListener('keydown', (e) => {
+  if (introRunning() && !e.metaKey && !e.ctrlKey) { e.preventDefault(); finishIntro(); return; }
   if (e.target.matches?.('input[type="text"], textarea')) return;
   if (e.key === 'Escape') { if (sheetOpen()) closeSheets(); else if (R.s) showLibrary(); return; }
   if (!R.s || sheetOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -620,7 +627,7 @@ addEventListener('popstate', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { pause(); saveProgress(); }
+  if (document.hidden) { pause(); saveProgress(); finishIntro(); }
 });
 addEventListener('pagehide', saveProgress);
 addEventListener('resize', () => { if (R.s) renderWord(); });
@@ -706,6 +713,13 @@ function fmtDuration(mins) {
 }
 
 bindSettings();
+initDemo();
+
+// Landing intro: skip with the button, a tap anywhere on it, or any key.
+$('#intro-skip').addEventListener('click', (e) => { e.stopPropagation(); finishIntro(); });
+$('#hero').addEventListener('click', () => { if (introRunning()) finishIntro(); });
+$('#replay-intro').addEventListener('click', () => playIntro());
+$('#scroll-cue').addEventListener('click', (e) => { e.stopPropagation(); $('#how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
 
 // iOS: "Open in Wordstream" / "Copy to Wordstream" from Files, Mail, Safari downloads or the share sheet.
 // iOS copies the book into the app's Inbox folder and hands us its file:// URL.
@@ -726,7 +740,10 @@ nativeApp?.addListener('appUrlOpen', async ({ url }) => {
 
 (async function boot() {
   try {
+    const empty = (await db.listBooks()).length === 0;
     await renderLibrary({ enter: true });
+    const sharing = new URLSearchParams(location.search).has('shared');
+    if (empty) (introSeen() || sharing ? showLandingStill() : playIntro());
   } catch (err) {
     console.error(err);
     setStatus("Your browser blocked on-device storage (private browsing can do this), so books can't be saved.");
