@@ -11,6 +11,18 @@ const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const embedded = (() => { try { return window.top !== window.self; } catch { return true; } })();
 if (embedded) root.classList.add('embedded');
 
+// ───────────────────────── Native (iOS app) ─────────────────────────
+// In the iOS app, Capacitor's runtime and plugins are loaded as plain scripts before this module
+// (see scripts/build-native.mjs). On the web none of this exists and every call below is a no-op.
+const capacitor = globalThis.capacitorExports;
+const native = !!capacitor?.Capacitor?.isNativePlatform?.();
+const nativeApp = native ? globalThis.capacitorApp?.App : null;
+const haptics = native ? globalThis.capacitorHaptics?.Haptics : null;
+const screenPlugin = native ? capacitor.registerPlugin('Screen') : null;
+if (native) root.classList.add('native');
+/** A light tap the hand can feel, for deliberate actions only (never per word). */
+function haptic() { haptics?.impact({ style: 'LIGHT' }).catch(() => {}); }
+
 // ───────────────────────── Settings ─────────────────────────
 
 const DEFAULTS = {
@@ -28,6 +40,7 @@ function applyLook() {
   root.dataset.skin = settings.theme;
   root.dataset.font = settings.font;
   root.dataset.orp = settings.orp ? 'on' : 'off';
+  screenPlugin?.setStatusBarStyle({ lightContent: settings.theme === 'dark' || settings.theme === 'black' }).catch(() => {});
   root.style.setProperty('--user-size', settings.size);
   const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
   document.querySelector('meta[name="theme-color"]').content = bg || '#14110e';
@@ -294,7 +307,7 @@ function pause() {
   showContext();
 }
 
-const toggle = () => (R.playing ? pause() : play());
+const toggle = () => { haptic(); return R.playing ? pause() : play(); };
 
 function schedule() {
   const word = R.s.words[R.i];
@@ -364,9 +377,13 @@ let saveSoonTimer;
 function saveProgressSoon() { clearTimeout(saveSoonTimer); saveSoonTimer = setTimeout(saveProgress, 600); }
 
 async function requestWakeLock() {
+  if (screenPlugin) { screenPlugin.keepAwake({ enabled: true }).catch(() => {}); return; }
   try { R.wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported or denied */ }
 }
-function releaseWakeLock() { R.wakeLock?.release?.().catch(() => {}); R.wakeLock = null; }
+function releaseWakeLock() {
+  screenPlugin?.keepAwake({ enabled: false }).catch(() => {});
+  R.wakeLock?.release?.().catch(() => {}); R.wakeLock = null;
+}
 
 // ── context view (shown when paused) ──
 
@@ -410,7 +427,7 @@ function renderToc() {
     const name = document.createElement('span'); name.textContent = t;
     const pct = document.createElement('small'); pct.textContent = Math.round((chapterStarts[k] / Math.max(1, words.length)) * 100) + '%';
     b.append(name, pct);
-    b.addEventListener('click', () => { closeSheets(); seek(chapterStarts[k]); });
+    b.addEventListener('click', () => { haptic(); closeSheets(); seek(chapterStarts[k]); });
     li.append(b);
     return li;
   }));
@@ -485,7 +502,7 @@ function enableSheetDrag(sheet) {
       drag = null;
       const velocity = Math.abs(dy) / Math.max(1, performance.now() - t0);
       sheet.classList.remove('dragging');
-      if (dy > 8 && (dy > h * 0.4 || velocity > 0.11)) { closeSheets(); return; }
+      if (dy > 8 && (dy > h * 0.4 || velocity > 0.11)) { haptic(); closeSheets(); return; }
       // snap back quickly
       sheet.classList.add('closing'); scrimEl.style.transition = '';
       sheet.style.transform = ''; scrimEl.style.opacity = '';
@@ -631,7 +648,7 @@ $('#install-btn').addEventListener('click', async () => {
   $('#install-btn').hidden = true;
 });
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if (!standalone && !embedded && /iPhone|iPad|iPod/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) ? 'iPad' : ''))) {
+if (!standalone && !embedded && !native && /iPhone|iPad|iPod/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) ? 'iPad' : ''))) {
   const hint = $('#install-hint');
   hint.textContent = 'To install on iPhone or iPad: tap Share, then “Add to Home Screen”.';
   hint.hidden = false;
@@ -663,7 +680,7 @@ async function importShared() {
   else toast("The shared file didn't arrive. Try adding it with “Add EPUB”.");
 }
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if (!native && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('Service worker not registered', e));
 }
 
@@ -682,6 +699,23 @@ function fmtDuration(mins) {
 }
 
 bindSettings();
+
+// iOS: "Open in Wordstream" / "Copy to Wordstream" from Files, Mail, Safari downloads or the share sheet.
+// iOS copies the book into the app's Inbox folder and hands us its file:// URL.
+nativeApp?.addListener('appUrlOpen', async ({ url }) => {
+  if (!/^file:/i.test(url) || !/\.epub$/i.test(url.split('?')[0])) return;
+  try {
+    const res = await fetch(capacitor.Capacitor.convertFileSrc(url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const name = decodeURIComponent(url.split('/').pop());
+    const file = new File([await res.blob()], name, { type: 'application/epub+zip' });
+    if (R.s) closeReader();
+    importFiles([file]);
+  } catch (err) {
+    console.error(err);
+    toast("Couldn't open that book. Try “Add EPUB” instead.");
+  }
+});
 
 (async function boot() {
   try {

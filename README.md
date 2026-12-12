@@ -16,6 +16,11 @@ It's a plain static web app with no build step and no server-side code. Books ar
 - Keyboard: `Space` play/pause · `←` `→` word · `Shift`+`←` `→` sentence · `↑` `↓` speed · `Esc` library
 - Add books by file picker, drag and drop, **"Open with"** on desktop (installed app), or the **Android share sheet**
 
+## iPhone app
+
+There's also a native iOS build, made for free on GitHub's Mac machines and installed with
+SideStore using a free Apple ID. See **[IOS.md](IOS.md)**.
+
 ## Run it locally
 
 ```sh
@@ -65,7 +70,7 @@ vendor/jszip.min.js     unzips EPUBs (JSZip, MIT)
 
 ## Roadmap ideas
 
-- Native apps: wrap this same code with [Capacitor](https://capacitorjs.com) for real App Store / Play Store builds (haptics, Files app integration, background audio)
+- Android build from the same Capacitor project
 - PDF, Markdown, pasted text and web articles
 - Sync position across devices
 - Text-to-speech "spoken mode"

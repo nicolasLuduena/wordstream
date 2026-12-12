@@ -1,0 +1,12 @@
+{
+  "appId": "click.ctrlintro.wordstream",
+  "appName": "Wordstream",
+  "webDir": "www",
+  "backgroundColor": "#14110e",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#14110e",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false
+  }
+}
